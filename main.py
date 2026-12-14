@@ -1,4 +1,4 @@
-import os, sqlite3, uuid, json, time, shutil, csv, io
+import os, sqlite3, uuid, json, time, shutil, csv, io, secrets, hmac, hashlib, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
@@ -16,8 +16,8 @@ SECRET = os.getenv("JWT_SECRET", "CHANGE_THIS_BEFORE_DEPLOYMENT")
 ADMIN_USER = os.getenv("ADMIN_USER", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "CHANGE_THIS_PASSWORD")
 ALGORITHM = "HS256"
-pwd = CryptContext(schemes=["bcrypt"], deprecated="auto")
-app = FastAPI(title="Sabzyar API", version="1.0.0+20")
+pwd = CryptContext(schemes=["bcrypt_sha256", "bcrypt"], deprecated="auto")
+app = FastAPI(title="Sabzyar API", version="1.9.0+47")
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS","http://localhost").split(","), allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 def db():
@@ -28,7 +28,8 @@ def db():
 def init():
     with db() as c:
         c.executescript("""
-        CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, phone TEXT UNIQUE, name TEXT, created_at TEXT, active INTEGER DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, phone TEXT UNIQUE, name TEXT, created_at TEXT, active INTEGER DEFAULT 1, password_hash TEXT);
+        CREATE TABLE IF NOT EXISTS password_reset_otps(id TEXT PRIMARY KEY, phone TEXT NOT NULL, code_hash TEXT NOT NULL, created_at REAL NOT NULL, expires_at REAL NOT NULL, attempts INTEGER DEFAULT 0, used INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS exams(id TEXT PRIMARY KEY, title TEXT, field TEXT, price INTEGER DEFAULT 0, is_paid INTEGER DEFAULT 0, duration INTEGER DEFAULT 60, published INTEGER DEFAULT 1);
         CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY, exam_id TEXT, body TEXT, options TEXT, answer INTEGER, explanation TEXT, clause TEXT, FOREIGN KEY(exam_id) REFERENCES exams(id));
         CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, user_id TEXT, exam_id TEXT, started_at TEXT, deadline TEXT, answers TEXT DEFAULT '{}', submitted INTEGER DEFAULT 0, score REAL DEFAULT 0);
@@ -40,15 +41,29 @@ def init():
             id TEXT PRIMARY KEY, user_id TEXT NOT NULL, question_id TEXT NOT NULL,
             created_at TEXT NOT NULL, UNIQUE(user_id, question_id)
         );
+        CREATE TABLE IF NOT EXISTS catalog_favorites(
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL, item_type TEXT NOT NULL,
+            item_id TEXT NOT NULL, created_at TEXT NOT NULL,
+            UNIQUE(user_id, item_type, item_id)
+        );
         CREATE TABLE IF NOT EXISTS comprehensive_templates(
             id TEXT PRIMARY KEY, title TEXT NOT NULL, field TEXT NOT NULL,
             question_count INTEGER NOT NULL, duration INTEGER NOT NULL,
             published INTEGER DEFAULT 1, created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS announcements(
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL,
+            created_at TEXT NOT NULL, published INTEGER DEFAULT 1
+        );
         """)
         user_cols = [r["name"] for r in c.execute("PRAGMA table_info(users)").fetchall()]
         if "active" not in user_cols:
             c.execute("ALTER TABLE users ADD COLUMN active INTEGER DEFAULT 1")
+        if "password_hash" not in user_cols:
+            c.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+        for column in ("education_level", "field_of_study", "university"):
+            if column not in user_cols:
+                c.execute(f"ALTER TABLE users ADD COLUMN {column} TEXT DEFAULT ''")
         attempt_cols = [r["name"] for r in c.execute("PRAGMA table_info(attempts)").fetchall()]
         if "question_ids" not in attempt_cols:
             c.execute("ALTER TABLE attempts ADD COLUMN question_ids TEXT DEFAULT '[]'")
@@ -68,9 +83,28 @@ init()
 
 class Register(BaseModel):
     phone: str = Field(min_length=8, max_length=20)
-    name: str = Field(default="کاربر سبزیار", max_length=80)
+    name: str = Field(default="کاربر سبزیار", min_length=2, max_length=80)
+    password: str = Field(min_length=8, max_length=128)
+class ProfileUpdate(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    education_level: str = Field(default="", max_length=60)
+    field_of_study: str = Field(default="", max_length=80)
+    university: str = Field(default="", max_length=120)
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=8, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+class UserLogin(BaseModel):
+    phone: str = Field(min_length=8, max_length=20)
+    password: str = Field(min_length=8, max_length=128)
 class Login(BaseModel):
-    phone: str
+    phone: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=1, max_length=256)
+class PasswordResetRequest(BaseModel):
+    phone: str = Field(min_length=8, max_length=20)
+class PasswordResetConfirm(BaseModel):
+    phone: str = Field(min_length=8, max_length=20)
+    code: str = Field(min_length=6, max_length=6)
+    new_password: str = Field(min_length=8, max_length=128)
 class ExamIn(BaseModel):
     title: str
     field: str
@@ -82,6 +116,10 @@ class ComprehensiveTemplateIn(BaseModel):
     field: str = "همه"
     question_count: int = Field(default=50, ge=5, le=200)
     duration: int = Field(default=90, ge=10, le=240)
+    published: bool = True
+class AnnouncementIn(BaseModel):
+    title: str = Field(min_length=3, max_length=120)
+    body: str = Field(min_length=3, max_length=2000)
     published: bool = True
 class QuestionIn(BaseModel):
     body: str
@@ -128,29 +166,152 @@ def admin_panel():
     path = os.path.join(os.path.dirname(__file__), "static", "admin.html")
     with open(path, encoding="utf-8") as f: return f.read()
 
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "sabzyar-api"}
+
 @app.get("/")
-def root(): return {"app":"سبزیار","api_version":"0.9.0","status":"running"}
+def root(): return {"app":"سبزیار","api_version":"1.7.0+45","status":"running"}
+
+@app.post("/auth/register")
+def register_user(x:Register):
+    phone = x.phone.strip()
+    if not phone or not phone.replace("+","").replace(" ","").isdigit():
+        raise HTTPException(400, "شماره تماس معتبر نیست")
+    with db() as c:
+        if c.execute("SELECT 1 FROM users WHERE phone=?", (phone,)).fetchone():
+            raise HTTPException(409, "این شماره قبلاً ثبت‌نام کرده است؛ وارد حساب شوید.")
+        uid = str(uuid.uuid4())
+        password_hash = pwd.hash(x.password)
+        c.execute("INSERT INTO users(id,phone,name,created_at,password_hash) VALUES(?,?,?,?,?)",
+                  (uid, phone, x.name.strip(), datetime.utcnow().isoformat(), password_hash))
+    return {"access_token": token_for(uid), "token_type": "bearer",
+            "message": "ثبت‌نام انجام شد. شماره تماس هنوز با پیامک تأیید نشده است."}
+
+@app.post("/auth/login")
+def login_user(x:UserLogin):
+    with db() as c:
+        row = c.execute("SELECT id,password_hash,active FROM users WHERE phone=?", (x.phone.strip(),)).fetchone()
+    if not row or not row["password_hash"] or not pwd.verify(x.password, row["password_hash"]):
+        raise HTTPException(401, "شماره تماس یا گذرواژه نادرست است")
+    if not row["active"]:
+        raise HTTPException(403, "حساب کاربری شما غیرفعال است")
+    return {"access_token": token_for(row["id"]), "token_type": "bearer"}
+
+def _otp_digest(phone: str, code: str) -> str:
+    return hmac.new(SECRET.encode("utf-8"), f"{phone}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+def _send_kavenegar_otp(phone: str, code: str):
+    api_key = os.getenv("KAVENEGAR_API_KEY", "").strip()
+    template = os.getenv("KAVENEGAR_OTP_TEMPLATE", "").strip()
+    if not api_key or not template:
+        raise HTTPException(503, "سرویس پیامک هنوز پیکربندی نشده است.")
+    params = urllib.parse.urlencode({"receptor": phone, "token": code, "template": template})
+    url = f"https://api.kavenegar.com/v1/{api_key}/verify/lookup.json?{params}"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Sabzyar/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        status = result.get("return", {}).get("status")
+        if status != 200:
+            raise RuntimeError("SMS provider rejected request")
+    except Exception:
+        raise HTTPException(502, "ارسال پیامک انجام نشد؛ کمی بعد دوباره تلاش کنید.")
+
+@app.post("/auth/password-reset/request")
+def request_password_reset(x: PasswordResetRequest):
+    phone = x.phone.strip()
+    if not phone or not phone.replace("+", "").replace(" ", "").isdigit():
+        raise HTTPException(400, "شماره تماس معتبر نیست")
+    # Validate provider configuration before creating an OTP. Never expose OTP in API responses.
+    if not os.getenv("KAVENEGAR_API_KEY", "").strip() or not os.getenv("KAVENEGAR_OTP_TEMPLATE", "").strip():
+        raise HTTPException(503, "سرویس پیامک هنوز پیکربندی نشده است.")
+    now = time.time()
+    with db() as c:
+        user = c.execute("SELECT id FROM users WHERE phone=? AND active=1", (phone,)).fetchone()
+        recent = c.execute("SELECT COUNT(*) FROM password_reset_otps WHERE phone=? AND created_at>?", (phone, now-900)).fetchone()[0]
+        if recent >= 3:
+            raise HTTPException(429, "تعداد درخواست‌ها زیاد است؛ ۱۵ دقیقه دیگر تلاش کنید.")
+        if user:
+            code = f"{secrets.randbelow(1000000):06d}"
+            c.execute("UPDATE password_reset_otps SET used=1 WHERE phone=? AND used=0", (phone,))
+            c.execute("INSERT INTO password_reset_otps(id,phone,code_hash,created_at,expires_at) VALUES(?,?,?,?,?)",
+                      (str(uuid.uuid4()), phone, _otp_digest(phone, code), now, now+300))
+        else:
+            code = None
+    if code:
+        try:
+            _send_kavenegar_otp(phone, code)
+        except HTTPException:
+            with db() as c: c.execute("UPDATE password_reset_otps SET used=1 WHERE phone=? AND used=0", (phone,))
+            raise
+    return {"message": "اگر حساب فعالی با این شماره وجود داشته باشد، کد بازیابی ارسال می‌شود.", "expires_in": 300}
+
+@app.post("/auth/password-reset/confirm")
+def confirm_password_reset(x: PasswordResetConfirm):
+    phone = x.phone.strip(); now = time.time()
+    with db() as c:
+        row = c.execute("SELECT id,code_hash,expires_at,attempts FROM password_reset_otps WHERE phone=? AND used=0 ORDER BY created_at DESC LIMIT 1", (phone,)).fetchone()
+        if not row or row["expires_at"] < now or row["attempts"] >= 5:
+            raise HTTPException(400, "کد نامعتبر یا منقضی شده است؛ درخواست کد جدید بدهید.")
+        if not hmac.compare_digest(row["code_hash"], _otp_digest(phone, x.code)):
+            c.execute("UPDATE password_reset_otps SET attempts=attempts+1 WHERE id=?", (row["id"],))
+            wrong_code = True
+        else:
+            wrong_code = False
+        if wrong_code:
+            # Exit the transaction normally so the failed-attempt counter is committed.
+            pass
+        else:
+            user = c.execute("SELECT id FROM users WHERE phone=? AND active=1", (phone,)).fetchone()
+            if not user:
+                c.execute("UPDATE password_reset_otps SET used=1 WHERE id=?", (row["id"],))
+                raise HTTPException(400, "امکان بازیابی این حساب وجود ندارد.")
+            c.execute("UPDATE users SET password_hash=? WHERE id=?", (pwd.hash(x.new_password), user["id"]))
+            c.execute("UPDATE password_reset_otps SET used=1 WHERE id=?", (row["id"],))
+    if wrong_code:
+        raise HTTPException(400, "کد واردشده صحیح نیست.")
+    return {"message": "گذرواژه با موفقیت تغییر کرد؛ اکنون با گذرواژه جدید وارد شوید."}
 
 @app.post("/auth/demo-register")
-def register(x:Register):
-    with db() as c:
-        row=c.execute("SELECT id FROM users WHERE phone=?",(x.phone,)).fetchone()
-        if row: uid=row["id"]
-        else:
-            uid=str(uuid.uuid4()); c.execute("INSERT INTO users VALUES(?,?,?,?)",(uid,x.phone,x.name,datetime.utcnow().isoformat()))
-    return {"access_token":token_for(uid),"token_type":"bearer","demo":True,"message":"ورود آزمایشی؛ احراز هویت پیامکی هنوز فعال نیست."}
+def disable_legacy_demo_auth():
+    raise HTTPException(410, "ورود آزمایشی غیرفعال شده است؛ از ثبت‌نام یا ورود با گذرواژه استفاده کنید.")
 
 @app.post("/auth/admin-login")
-def admin_login(x:Login, password: str):
-    if x.phone != ADMIN_USER or password != ADMIN_PASSWORD: raise HTTPException(401,"اطلاعات مدیر نادرست است")
+def admin_login(x:Login):
+    if x.phone != ADMIN_USER or x.password != ADMIN_PASSWORD: raise HTTPException(401,"اطلاعات مدیر نادرست است")
     return {"access_token":token_for("admin","admin"),"token_type":"bearer"}
 
 @app.get("/me")
 def me(user=Depends(auth)):
     if user["role"]=="admin": return {"id":"admin","role":"admin"}
     with db() as c:
-        r=c.execute("SELECT id,phone,name,created_at FROM users WHERE id=?",(user["sub"],)).fetchone()
+        r=c.execute("SELECT id,phone,name,created_at,education_level,field_of_study,university FROM users WHERE id=?",(user["sub"],)).fetchone()
         return dict(r) if r else {}
+
+@app.put("/me/profile")
+def update_my_profile(x: ProfileUpdate, user=Depends(auth)):
+    if user.get("role") == "admin":
+        raise HTTPException(403, "این عملیات برای حساب کاربری عادی است")
+    name = x.name.strip()
+    if len(name) < 2:
+        raise HTTPException(400, "نام واردشده معتبر نیست")
+    with db() as c:
+        c.execute("UPDATE users SET name=?,education_level=?,field_of_study=?,university=? WHERE id=?",
+                  (name, x.education_level.strip(), x.field_of_study.strip(), x.university.strip(), user["sub"]))
+        row = c.execute("SELECT id,phone,name,created_at,education_level,field_of_study,university FROM users WHERE id=?", (user["sub"],)).fetchone()
+    return dict(row) if row else {}
+
+@app.put("/me/password")
+def change_my_password(x: PasswordChange, user=Depends(auth)):
+    if user.get("role") == "admin":
+        raise HTTPException(403, "این عملیات برای حساب کاربری عادی است")
+    with db() as c:
+        row = c.execute("SELECT password_hash FROM users WHERE id=?", (user["sub"],)).fetchone()
+        if not row or not row["password_hash"] or not pwd.verify(x.current_password, row["password_hash"]):
+            raise HTTPException(400, "گذرواژه فعلی صحیح نیست")
+        c.execute("UPDATE users SET password_hash=? WHERE id=?", (pwd.hash(x.new_password), user["sub"]))
+    return {"message": "گذرواژه با موفقیت تغییر کرد. برای امنیت، دوباره وارد حساب شوید."}
 
 @app.get("/exams")
 def exams():
@@ -175,6 +336,24 @@ def create_order(x:OrderIn,user=Depends(auth)):
 @app.get("/me/orders")
 def my_orders(user=Depends(auth)):
     with db() as c: return [dict(r) for r in c.execute("SELECT id,item_type,item_id,amount,status,created_at FROM orders WHERE user_id=? ORDER BY created_at DESC",(user["sub"],))]
+
+@app.get("/me/library")
+def my_library(user=Depends(auth)):
+    """Return only content for which this account has a recorded entitlement."""
+    with db() as c:
+        rows = c.execute("""SELECT en.item_type, en.item_id, en.order_id,
+            o.created_at AS purchased_at, o.amount,
+            CASE WHEN en.item_type='exam' THEN e.title ELSE n.title END AS title,
+            CASE WHEN en.item_type='exam' THEN e.field ELSE n.field END AS field,
+            CASE WHEN en.item_type='exam' THEN e.published ELSE n.published END AS published,
+            CASE WHEN en.item_type='note' THEN
+                (SELECT COUNT(*) FROM note_files nf WHERE nf.note_id=n.id) ELSE 0 END AS file_count
+            FROM entitlements en
+            LEFT JOIN orders o ON o.id=en.order_id
+            LEFT JOIN exams e ON en.item_type='exam' AND e.id=en.item_id
+            LEFT JOIN notes n ON en.item_type='note' AND n.id=en.item_id
+            WHERE en.user_id=? ORDER BY o.created_at DESC""", (user["sub"],)).fetchall()
+        return [dict(r) for r in rows if r["published"] == 1]
 
 @app.post("/exams/{exam_id}/start")
 def start_exam(exam_id:str, topic: Optional[str] = None, chapter: Optional[str] = None,
@@ -347,10 +526,95 @@ def catalog_fields():
     with db() as c:
         return [r[0] for r in c.execute("SELECT DISTINCT field FROM exams WHERE published=1 ORDER BY field")]
 
+@app.get("/attempts/{attempt_id}/resume")
+def resume_attempt(attempt_id: str, user=Depends(auth)):
+    """بازگرداندن آزمون نیمه‌تمام و پاسخ‌های ذخیره‌شده متعلق به کاربر."""
+    with db() as c:
+        a=c.execute("SELECT * FROM attempts WHERE id=? AND user_id=?", (attempt_id,user["sub"])).fetchone()
+        if not a: raise HTTPException(404,"آزمون پیدا نشد")
+        if a["submitted"]: raise HTTPException(409,"این آزمون قبلاً نهایی شده است")
+        if datetime.fromisoformat(a["deadline"]) <= datetime.utcnow():
+            raise HTTPException(409,"زمان این آزمون به پایان رسیده است؛ امکان ادامه وجود ندارد.")
+        ids=json.loads(a["question_ids"] or "[]")
+        if not ids: raise HTTPException(404,"سؤال‌های این آزمون در دسترس نیستند")
+        placeholders=",".join("?" for _ in ids)
+        rows=c.execute(f"SELECT id,body,options FROM questions WHERE id IN ({placeholders})",ids).fetchall()
+        by_id={r["id"]:r for r in rows}
+        questions=[{"id":qid,"body":by_id[qid]["body"],"options":json.loads(by_id[qid]["options"])} for qid in ids if qid in by_id]
+        if not questions: raise HTTPException(404,"سؤال‌های این آزمون پیدا نشدند")
+        exam=c.execute("SELECT title FROM exams WHERE id=?",(a["exam_id"],)).fetchone()
+        return {"attempt_id":a["id"],"deadline":a["deadline"],"exam_title":exam["title"] if exam else "آزمون", "questions":questions,"answers":json.loads(a["answers"] or "{}"),"resumed":True}
+
+@app.get("/announcements")
+def list_announcements():
+    with db() as c:
+        return [dict(r) for r in c.execute("SELECT id,title,body,created_at FROM announcements WHERE published=1 ORDER BY created_at DESC LIMIT 50").fetchall()]
+
+@app.get("/admin/announcements")
+def admin_list_announcements(user=Depends(admin)):
+    """فهرست همه اعلان‌ها، شامل موارد پیش‌نویس، برای پنل مدیریت."""
+    with db() as c:
+        return [dict(r) for r in c.execute(
+            "SELECT id,title,body,created_at,published FROM announcements ORDER BY created_at DESC LIMIT 100"
+        ).fetchall()]
+
+@app.post("/admin/announcements")
+def create_announcement(x: AnnouncementIn, user=Depends(admin)):
+    aid=str(uuid.uuid4()); created=datetime.utcnow().isoformat()
+    with db() as c:
+        c.execute("INSERT INTO announcements(id,title,body,created_at,published) VALUES(?,?,?,?,?)",(aid,x.title.strip(),x.body.strip(),created,int(x.published)))
+    return {"id":aid,"title":x.title.strip(),"body":x.body.strip(),"created_at":created,"published":x.published}
+
+@app.put("/admin/announcements/{announcement_id}")
+def update_announcement(announcement_id: str, x: AnnouncementIn, user=Depends(admin)):
+    with db() as c:
+        cur=c.execute(
+            "UPDATE announcements SET title=?,body=?,published=? WHERE id=?",
+            (x.title.strip(),x.body.strip(),int(x.published),announcement_id)
+        )
+        if cur.rowcount==0: raise HTTPException(404,"اعلان پیدا نشد")
+        row=c.execute(
+            "SELECT id,title,body,created_at,published FROM announcements WHERE id=?",
+            (announcement_id,)
+        ).fetchone()
+        return dict(row)
+
+@app.delete("/admin/announcements/{announcement_id}")
+def delete_announcement(announcement_id: str, user=Depends(admin)):
+    with db() as c:
+        cur=c.execute("DELETE FROM announcements WHERE id=?",(announcement_id,))
+        if cur.rowcount==0: raise HTTPException(404,"اعلان پیدا نشد")
+    return {"deleted":True}
+
 @app.get("/me/attempts")
 def history(user=Depends(auth)):
+    """سوابق آزمون کاربر همراه با شمار پاسخ‌ها و زمان باقی‌مانده."""
     with db() as c:
-        return [dict(r) for r in c.execute("SELECT a.id,a.exam_id,e.title,a.started_at,a.submitted,a.score FROM attempts a JOIN exams e ON e.id=a.exam_id WHERE a.user_id=? ORDER BY a.started_at DESC",(user["sub"],))]
+        rows = c.execute(
+            """SELECT a.id,a.exam_id,e.title,a.started_at,a.deadline,a.submitted,
+                      a.score,a.answers,a.question_ids
+               FROM attempts a JOIN exams e ON e.id=a.exam_id
+               WHERE a.user_id=? ORDER BY a.started_at DESC""",
+            (user["sub"],)
+        ).fetchall()
+        result = []
+        now = datetime.utcnow()
+        for row in rows:
+            item = dict(row)
+            answers = json.loads(item.pop("answers") or "{}")
+            question_ids = json.loads(item.pop("question_ids") or "[]")
+            item["answered_count"] = len(answers)
+            item["question_count"] = len(question_ids)
+            try:
+                started = datetime.fromisoformat(item["started_at"])
+                deadline = datetime.fromisoformat(item["deadline"])
+                item["duration_minutes"] = max(0, round((deadline-started).total_seconds()/60))
+                item["remaining_seconds"] = max(0, int((deadline-now).total_seconds())) if not item["submitted"] else 0
+            except (TypeError, ValueError):
+                item["duration_minutes"] = 0
+                item["remaining_seconds"] = 0
+            result.append(item)
+        return result
 
 
 
@@ -446,6 +710,44 @@ def topic_analytics(user=Depends(auth)):
             result.append(item)
         result.sort(key=lambda x:(x["accuracy"],x["topic"],x["chapter"]))
         return result
+
+@app.get("/me/favorites")
+def list_catalog_favorites(user=Depends(auth)):
+    """فهرست آزمون‌ها و جزوه‌های موردعلاقه کاربر."""
+    with db() as c:
+        rows = c.execute("""
+            SELECT f.item_type, f.item_id, f.created_at,
+                   CASE WHEN f.item_type='exam' THEN e.title ELSE n.title END AS title,
+                   CASE WHEN f.item_type='exam' THEN e.field ELSE n.field END AS field,
+                   CASE WHEN f.item_type='exam' THEN e.price ELSE n.price END AS price
+            FROM catalog_favorites f
+            LEFT JOIN exams e ON f.item_type='exam' AND e.id=f.item_id AND e.published=1
+            LEFT JOIN notes n ON f.item_type='note' AND n.id=f.item_id AND n.published=1
+            WHERE f.user_id=? AND ((f.item_type='exam' AND e.id IS NOT NULL) OR (f.item_type='note' AND n.id IS NOT NULL))
+            ORDER BY f.created_at DESC
+        """, (user["sub"],)).fetchall()
+        return [dict(r) for r in rows]
+
+@app.put("/me/favorites/{item_type}/{item_id}")
+def add_catalog_favorite(item_type: str, item_id: str, user=Depends(auth)):
+    if item_type not in ("exam", "note"):
+        raise HTTPException(400, "نوع محتوا معتبر نیست")
+    table = "exams" if item_type == "exam" else "notes"
+    with db() as c:
+        if not c.execute(f"SELECT 1 FROM {table} WHERE id=? AND published=1", (item_id,)).fetchone():
+            raise HTTPException(404, "محتوا پیدا نشد یا منتشر نشده است")
+        c.execute("INSERT OR IGNORE INTO catalog_favorites(id,user_id,item_type,item_id,created_at) VALUES(?,?,?,?,?)",
+                  (str(uuid.uuid4()), user["sub"], item_type, item_id, datetime.utcnow().isoformat()))
+    return {"saved": True}
+
+@app.delete("/me/favorites/{item_type}/{item_id}")
+def remove_catalog_favorite(item_type: str, item_id: str, user=Depends(auth)):
+    if item_type not in ("exam", "note"):
+        raise HTTPException(400, "نوع محتوا معتبر نیست")
+    with db() as c:
+        c.execute("DELETE FROM catalog_favorites WHERE user_id=? AND item_type=? AND item_id=?",
+                  (user["sub"], item_type, item_id))
+    return {"saved": False}
 
 @app.get("/me/bookmarks")
 def list_bookmarks(user=Depends(auth)):
@@ -732,7 +1034,10 @@ def analytics(user=Depends(admin)):
         }
 @app.get("/admin/orders")
 def admin_orders(user=Depends(admin)):
-    with db() as c: return [dict(r) for r in c.execute("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200")]
+    with db() as c:
+        return [dict(r) for r in c.execute("""SELECT o.*,u.name AS user_name,u.phone AS user_phone
+            FROM orders o LEFT JOIN users u ON u.id=o.user_id
+            ORDER BY o.created_at DESC LIMIT 300""")]
 
 @app.post("/admin/orders/{order_id}/confirm")
 def confirm_order(order_id:str,user=Depends(admin)):
@@ -740,6 +1045,13 @@ def confirm_order(order_id:str,user=Depends(admin)):
     with db() as c:
         o=c.execute("SELECT * FROM orders WHERE id=?",(order_id,)).fetchone()
         if not o: raise HTTPException(404,"سفارش پیدا نشد")
+        if o["status"] == "paid":
+            return {"confirmed":True,"already_confirmed":True,
+                    "warning":"این سفارش قبلاً تأیید شده است؛ دسترسی تکراری ایجاد نشد."}
+        if o["status"] != "pending":
+            raise HTTPException(409,"فقط سفارش در انتظار قابل تأیید دستی است")
         c.execute("UPDATE orders SET status='paid',gateway_ref='manual-test' WHERE id=?",(order_id,))
-        c.execute("INSERT INTO entitlements VALUES(?,?,?,?,?)",(str(uuid.uuid4()),o["user_id"],o["item_type"],o["item_id"],order_id))
-    return {"confirmed":True,"warning":"تأیید دستی فقط برای تست؛ در نسخه عملیاتی باید callback معتبر درگاه بررسی شود."}
+        exists=c.execute("SELECT 1 FROM entitlements WHERE order_id=?",(order_id,)).fetchone()
+        if not exists:
+            c.execute("INSERT INTO entitlements VALUES(?,?,?,?,?)",(str(uuid.uuid4()),o["user_id"],o["item_type"],o["item_id"],order_id))
+    return {"confirmed":True,"warning":"تأیید دستی فقط برای تست است؛ در نسخه عملیاتی باید callback معتبر درگاه بررسی شود."}

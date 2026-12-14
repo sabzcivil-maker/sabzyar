@@ -1,57 +1,142 @@
 <!doctype html>
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>پنل مدیریت سبزیار</title><style>
-:root{--navy:#14243a;--gold:#c7a45b;--bg:#f3f5f8}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial;color:#17263b}
-header{background:var(--navy);color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}
-main{max-width:1150px;margin:24px auto;padding:0 16px}.card{background:white;border:1px solid #e3e7ed;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 3px 14px #14243a0b}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.metric{font-size:26px;color:var(--navy);font-weight:bold}.muted{color:#6b7788;font-size:13px}
-input,select,textarea{width:100%;padding:11px;border:1px solid #ccd3dd;border-radius:8px;margin:6px 0 12px;font:inherit}textarea{min-height:80px}
-button{background:var(--navy);color:white;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;margin:4px}button.gold{background:var(--gold);color:#17263b}button.light{background:#e9edf2;color:var(--navy)}
-.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:180px}.hidden{display:none}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e8ebef;text-align:right;font-size:13px}
-h2{font-size:18px;margin-top:0}.status{color:#a05a15}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button{background:#e1e6ec;color:var(--navy)}.tabs button.active{background:var(--gold)}
+:root{--navy:#245b50;--gold:#e7a6b5;--bg:#fff9f5;--ink:#293b3a;--mint:#e8f4ef;--lavender:#f1ecf8}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial;color:var(--ink)}
+header{background:linear-gradient(115deg,#245b50,#438879,#8eb9a9);color:white;padding:20px 5%;display:flex;justify-content:space-between;align-items:center;box-shadow:0 5px 22px #245b5020}
+main{max-width:1150px;margin:24px auto;padding:0 16px}.card{background:white;border:1px solid #e3e7ed;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 5px 22px #245b5010}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.metric{font-size:26px;color:var(--navy);font-weight:bold}.card h2{color:var(--navy)}input:focus,select:focus,textarea:focus{outline:2px solid #8eb9a9;border-color:transparent}.muted{color:#6b7788;font-size:13px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #e2eae5;border-radius:12px;margin:6px 0 12px;background:#fffdfb;font:inherit}textarea{min-height:80px}
+button{background:var(--navy);color:white;border:0;border-radius:12px;padding:11px 17px;cursor:pointer;margin:4px;transition:transform .15s,box-shadow .15s}button:hover{transform:translateY(-1px);box-shadow:0 5px 14px #245b5025}button.gold{background:var(--gold);color:#17263b}button.light{background:#e9edf2;color:var(--navy)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:180px}.hidden{display:none}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #edf0ed;text-align:right;font-size:13px}
+.divider{height:1px;background:#edf0ed;margin:18px 0}#questionstats .card{margin:5px 0;padding:12px}#questionstats .metric{font-size:22px}h2{font-size:18px;margin-top:0}.status{color:#a05a15}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button{background:var(--mint);color:var(--navy)}.tabs button.active{background:var(--gold);color:var(--ink)}
 </style></head><body><header><div><b>سبزیار</b><div class="muted" style="color:#dce3ec">پنل مدیریت و محتوای آموزشی</div></div><button class="light" onclick="logout()">خروج</button></header>
 <main>
 <section id="login" class="card"><h2>ورود مدیر</h2><div class="row"><div><label>نام کاربری</label><input id="user" value="admin"></div><div><label>رمز عبور</label><input id="pass" type="password"></div></div><button onclick="login()">ورود به پنل</button><p class="muted">اطلاعات مدیر باید از متغیرهای محیطی سرور تنظیم شود.</p></section>
 <section id="app" class="hidden">
 <div class="grid" id="metrics"></div>
-<div class="tabs"><button class="active" onclick="showTab('exams',this)">آزمون‌ها</button><button onclick="showTab('notes',this)">جزوه‌ها</button><button onclick="showTab('questions',this)">بانک سؤال</button><button onclick="showTab('users',this)">کاربران</button><button onclick="showTab('orders',this)">سفارش‌ها</button><button onclick="showTab('reports',this)">گزارش عملکرد</button><button onclick="showTab('templates',this)">آزمون‌های جامع</button></div>
+<div class="tabs"><button class="active" onclick="showTab('exams',this)">آزمون‌ها</button><button onclick="showTab('notes',this)">جزوه‌ها</button><button onclick="showTab('questions',this)">بانک سؤال</button><button onclick="showTab('users',this)">کاربران</button><button onclick="showTab('orders',this)">سفارش‌ها</button><button onclick="showTab('reports',this)">گزارش عملکرد</button><button onclick="showTab('templates',this)">آزمون‌های جامع</button><button onclick="showTab('announcements',this)">اعلان‌ها</button></div>
 <section id="tab-exams" class="card"><h2>ایجاد آزمون</h2><div class="row"><input id="etitle" placeholder="عنوان آزمون"><select id="efield"><option>عمران</option><option>معماری</option></select><input id="eprice" type="number" placeholder="قیمت به تومان" value="0"><input id="eduration" type="number" placeholder="مدت (دقیقه)" value="60"></div><label><input id="epaid" type="checkbox" style="width:auto"> آزمون پولی</label><button onclick="createExam()">ثبت آزمون</button><div id="examlist"></div></section>
 <section id="tab-notes" class="card hidden"><h2>ثبت جزوه</h2><div class="row"><input id="ntitle" placeholder="عنوان جزوه"><select id="nfield"><option>عمران</option><option>معماری</option></select><input id="nprice" type="number" value="0" placeholder="قیمت"></div><textarea id="ndesc" placeholder="توضیحات جزوه"></textarea><button onclick="createNote()">ثبت جزوه</button><div id="notelist"></div></section>
-<section id="tab-questions" class="card hidden"><h2>افزودن سؤال به آزمون</h2><select id="qexam"></select><textarea id="qbody" placeholder="متن سؤال"></textarea><div class="row"><input id="o0" placeholder="گزینه ۱"><input id="o1" placeholder="گزینه ۲"></div><div class="row"><input id="o2" placeholder="گزینه ۳"><input id="o3" placeholder="گزینه ۴"></div><div class="row"><select id="qanswer"><option value="0">پاسخ صحیح: گزینه ۱</option><option value="1">گزینه ۲</option><option value="2">گزینه ۳</option><option value="3">گزینه ۴</option></select><input id="qtopic" placeholder="مبحث"><input id="qchapter" placeholder="فصل"></div><textarea id="qexplain" placeholder="پاسخ تشریحی"></textarea><input id="qclause" placeholder="بند دقیق آیین‌نامه"><button onclick="createQuestion()">ثبت سؤال</button>
+<section id="tab-questions" class="card hidden"><h2>مدیریت بانک سؤال</h2>
+<div class="grid" id="questionstats"></div>
+<div class="row"><div><label>آزمون مقصد</label><select id="qexam" onchange="loadQuestions(this.value)"></select></div><div><label>جست‌وجوی متن سؤال یا بند</label><input id="qsearch" placeholder="عبارت موردنظر..." oninput="renderQuestionList()"></div></div>
+<div class="row"><div><label>فیلتر مبحث</label><select id="qtopicfilter" onchange="renderQuestionList()"><option value="">همه مباحث</option></select></div><div><label>فیلتر فصل</label><select id="qchapterfilter" onchange="renderQuestionList()"><option value="">همه فصل‌ها</option></select></div></div>
+<div class="row"><button class="light" onclick="clearQuestionFilters()">پاک‌کردن فیلترها</button><button class="gold" onclick="downloadQuestionCsvTemplate()">دریافت قالب CSV</button></div>
+<div class="divider"></div><h2>افزودن سؤال جدید</h2><textarea id="qbody" placeholder="متن سؤال"></textarea><div class="row"><input id="o0" placeholder="گزینه ۱"><input id="o1" placeholder="گزینه ۲"></div><div class="row"><input id="o2" placeholder="گزینه ۳"><input id="o3" placeholder="گزینه ۴"></div><div class="row"><select id="qanswer"><option value="0">پاسخ صحیح: گزینه ۱</option><option value="1">گزینه ۲</option><option value="2">گزینه ۳</option><option value="3">گزینه ۴</option></select><input id="qtopic" placeholder="مبحث"><input id="qchapter" placeholder="فصل"></div><textarea id="qexplain" placeholder="پاسخ تشریحی"></textarea><input id="qclause" placeholder="بند دقیق آیین‌نامه"><button onclick="createQuestion()">ثبت سؤال</button>
 <div class="card"><b>ورود گروهی سؤال‌ها از CSV</b><p class="muted">ستون‌ها: body, option1, option2, option3, option4, answer, explanation, clause, topic, chapter — شماره پاسخ از صفر است (۰ تا ۳).</p><button class="gold" onclick="importCsv()">انتخاب فایل و ورود گروهی</button></div>
 <div id="questionlist"></div></section>
-<section id="tab-users" class="card hidden"><h2>کاربران و عملکرد</h2><input id="usersearch" placeholder="جست‌وجو بر اساس نام یا شماره تماس" oninput="renderUsers()"><div id="userlist"></div></section>
+<section id="tab-users" class="card hidden"><h2>کاربران و عملکرد</h2>
+<div class="row"><input id="usersearch" placeholder="جست‌وجو بر اساس نام یا شماره تماس" oninput="renderUsers()"><select id="userstatus" onchange="renderUsers()"><option value="all">همه کاربران</option><option value="active">فقط فعال‌ها</option><option value="inactive">فقط غیرفعال‌ها</option></select><select id="usersort" onchange="renderUsers()"><option value="name">مرتب‌سازی: نام</option><option value="attempts">بیشترین آزمون</option><option value="score">بالاترین میانگین</option></select><button class="light" onclick="exportUsersCsv()">خروجی CSV کاربران</button></div>
+<div class="grid" id="userstats"></div><div id="userlist"></div></section>
 <section id="tab-templates" class="card hidden"><h2>تعریف آزمون جامع آماده</h2><p class="muted">قالب‌های این بخش برای داوطلبان نمایش داده می‌شوند و سؤال‌ها هنگام شروع به‌صورت تصادفی از بانک منتشرشده انتخاب می‌شوند.</p><div class="row"><input id="ctitle" placeholder="عنوان آزمون جامع"><select id="cfield"><option>همه</option><option>عمران</option><option>معماری</option></select><input id="ccount" type="number" value="50" min="5" max="200" placeholder="تعداد سؤال"><input id="cduration" type="number" value="90" min="10" max="240" placeholder="مدت دقیقه"></div><button class="gold" onclick="createTemplate()">ثبت قالب آزمون جامع</button><div id="templatelist"></div></section>
-<section id="tab-reports" class="card hidden"><h2>گزارش عملکرد آزمون‌ها</h2><p class="muted">آمار بر اساس سوابق ثبت‌شده در سرور محاسبه می‌شود.</p><div id="performance"></div></section>
-<section id="tab-orders" class="card hidden"><h2>سفارش‌ها</h2><div id="orderlist"></div></section>
+<section id="tab-reports" class="card hidden"><h2>گزارش عملکرد آزمون‌ها</h2><p class="muted">آمار بر اساس سوابق ثبت‌شده در سرور محاسبه می‌شود؛ فیلترها فقط داده‌های دریافت‌شده از سرور را مرتب و محدود می‌کنند.</p>
+<div class="row"><input id="reportsearch" placeholder="جست‌وجوی عنوان آزمون" oninput="renderPerformance()"><select id="reportsort" onchange="renderPerformance()"><option value="attempts">بیشترین شرکت‌کننده</option><option value="average">بالاترین میانگین نمره</option><option value="completed">بیشترین آزمون تکمیل‌شده</option><option value="title">عنوان آزمون</option></select><button class="light" onclick="exportPerformanceCsv()">خروجی CSV گزارش</button></div>
+<div class="grid" id="reportstats"></div><div id="performance"></div></section>
+<section id="tab-announcements" class="card hidden"><h2>مدیریت اعلان‌ها</h2>
+<p class="muted">اعلان‌های منتشرشده برای کاربران نمایش داده می‌شوند. اعلان را می‌توانید پیش‌نویس نگه دارید و بعداً منتشر کنید.</p>
+<div class="row"><div><label>عنوان اعلان</label><input id="atitle" maxlength="120" placeholder="مثلاً انتشار آزمون جدید"></div><div><label>وضعیت</label><select id="apublished"><option value="1">منتشر شود</option><option value="0">پیش‌نویس</option></select></div></div>
+<label>متن اعلان</label><textarea id="abody" maxlength="2000" placeholder="متن اعلان را بنویسید..."></textarea>
+<button class="gold" onclick="createAnnouncement()">ثبت اعلان</button>
+<div class="divider"></div><h2>فهرست اعلان‌ها</h2><div id="announcementlist"></div></section>
+<section id="tab-orders" class="card hidden"><h2>مدیریت سفارش‌ها</h2>
+<p class="muted">تأیید دستی صرفاً برای تست و بررسی دسترسی‌هاست و جایگزین تأیید پرداخت از callback معتبر درگاه نیست.</p>
+<div class="row"><input id="ordersearch" placeholder="جست‌وجو نام، شماره، شناسه سفارش یا محصول" oninput="renderOrders()"><select id="orderstatus" onchange="renderOrders()"><option value="all">همه وضعیت‌ها</option><option value="pending">در انتظار</option><option value="paid">پرداخت‌شده</option><option value="cancelled">لغوشده</option></select><select id="ordersort" onchange="renderOrders()"><option value="newest">جدیدترین سفارش</option><option value="oldest">قدیمی‌ترین سفارش</option><option value="amount">بیشترین مبلغ</option></select><button class="light" onclick="exportOrdersCsv()">خروجی CSV سفارش‌ها</button></div>
+<div class="grid" id="orderstats"></div><div id="orderlist"></div></section>
 <p id="msg" class="muted"></p></section></main>
 <script>
-let token='', exams=[], users=[], activeQuestionExam='';
+let token='', exams=[], users=[], orders=[], activeQuestionExam='';
 const $=id=>document.getElementById(id);
 async function api(path,method='GET',body=null){let r=await fetch(path,{method,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:body?JSON.stringify(body):undefined});let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||'خطا');return d}
 function msg(t){$('msg').textContent=t}
-async function login(){try{let r=await fetch('/auth/admin-login?password='+encodeURIComponent($('pass').value),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:$('user').value})});let d=await r.json();if(!r.ok)throw Error(d.detail||'ورود ناموفق');token=d.access_token;$('login').classList.add('hidden');$('app').classList.remove('hidden');await refresh();}catch(e){alert(e.message)}}
+async function login(){try{let r=await fetch('/auth/admin-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:$('user').value,password:$('pass').value})});let d=await r.json();if(!r.ok)throw Error(d.detail||'ورود ناموفق');token=d.access_token;$('login').classList.add('hidden');$('app').classList.remove('hidden');await refresh();}catch(e){alert(e.message)}}
 function logout(){token='';$('app').classList.add('hidden');$('login').classList.remove('hidden')}
 function showTab(t,b){document.querySelectorAll('[id^=tab-]').forEach(x=>x.classList.add('hidden'));$('tab-'+t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
-async function refresh(){let [a,e,n,u,o,p,ts]=await Promise.all([api('/admin/analytics'),api('/admin/exams'),api('/admin/notes'),api('/admin/users'),api('/admin/orders'),api('/admin/performance'),api('/admin/comprehensive-templates')]);exams=e;users=u;$('metrics').innerHTML=Object.entries({'کاربران':a.users,'آزمون‌ها':a.exams,'جزوه‌ها':a.notes,'شرکت در آزمون':a.attempts,'سفارش‌های باز':a.orders_pending,'فروش تأییدشده':a.revenue_confirmed+' تومان'}).map(([k,v])=>`<div class="card"><div class="muted">${k}</div><div class="metric">${v}</div></div>`).join('');
+async function refresh(){let [a,e,n,u,o,p,ts]=await Promise.all([api('/admin/analytics'),api('/admin/exams'),api('/admin/notes'),api('/admin/users'),api('/admin/orders'),api('/admin/performance'),api('/admin/comprehensive-templates')]);exams=e;users=u;orders=o;$('metrics').innerHTML=Object.entries({'کاربران':a.users,'آزمون‌ها':a.exams,'جزوه‌ها':a.notes,'شرکت در آزمون':a.attempts,'سفارش‌های باز':a.orders_pending,'فروش تأییدشده':a.revenue_confirmed+' تومان'}).map(([k,v])=>`<div class="card"><div class="muted">${k}</div><div class="metric">${v}</div></div>`).join('');
 $('examlist').innerHTML=table(['عنوان','رشته','قیمت','مدت','عملیات'],e.map(x=>[x.title,x.field,x.price,x.duration,`<button class="light" onclick="publish('exams','${x.id}',${!x.published})">${x.published?'عدم انتشار':'انتشار'}</button> <button onclick="loadQuestions('${x.id}')">سؤال‌ها</button> <button class="gold" onclick="editExam('${x.id}')">ویرایش</button> <button class="light" onclick="deleteExam('${x.id}')">حذف</button>`]));
 $('notelist').innerHTML=table(['عنوان','رشته','قیمت','عملیات'],n.map(x=>[x.title,x.field,x.price,`<button class="gold" onclick="upload('${x.id}')">بارگذاری PDF</button> <button class="light" onclick="publish('notes','${x.id}',${!x.published})">${x.published?'عدم انتشار':'انتشار'}</button> <button onclick="editNote('${x.id}')">ویرایش</button> <button class="light" onclick="deleteNote('${x.id}')">حذف</button>`]));
 $('qexam').innerHTML=e.map(x=>`<option value="${x.id}">${x.title}</option>`).join('');
 renderUsers();
-$('performance').innerHTML=table(['آزمون','شرکت‌کننده','تکمیل‌شده','میانگین نمره'],p.map(x=>[x.title,x.attempts,x.completed??0,x.average_score??'—']));
-$('orderlist').innerHTML=table(['نوع','شناسه محصول','مبلغ','وضعیت'],o.map(x=>[x.item_type,x.item_id,x.amount,x.status]));
+window.performanceRows=p;renderPerformance();
+renderOrders();
+await loadAnnouncements();
 $('templatelist').innerHTML=table(['عنوان','رشته','تعداد سؤال','مدت','وضعیت','عملیات'],ts.map(x=>[x.title,x.field,x.question_count,x.duration,x.published?'منتشر':'پیش‌نویس',`<button class="light" onclick="toggleTemplate('${x.id}',${!x.published})">${x.published?'عدم انتشار':'انتشار'}</button> <button class="gold" onclick="editTemplate('${x.id}')">ویرایش</button> <button class="light" onclick="deleteTemplate('${x.id}')">حذف</button>`]));
 }
-function renderUsers(){
- const term=($('usersearch')?.value||'').trim().toLowerCase();
- const filtered=users.filter(x=>(x.name||'').toLowerCase().includes(term)||(x.phone||'').toLowerCase().includes(term));
- $('userlist').innerHTML=table(['نام','شماره','تعداد آزمون','میانگین','وضعیت','عملیات'],filtered.map(x=>[x.name||'—',x.phone||'—',x.attempts,x.average_score??'—',x.active?'فعال':'غیرفعال',`<button class="light" onclick="toggleUser('${x.id}',${!x.active})">${x.active?'غیرفعال‌کردن':'فعال‌کردن'}</button>`]));
+async function loadAnnouncements(){
+ try{
+  let rows=await api('/admin/announcements');
+  $('announcementlist').innerHTML=table(['عنوان','متن','تاریخ ثبت','وضعیت','عملیات'],rows.map(x=>[
+   escapeHtml(x.title),escapeHtml(x.body.length>110?x.body.slice(0,110)+'…':x.body),
+   escapeHtml(x.created_at||''),x.published?'منتشرشده':'پیش‌نویس',
+   `<button class="light" onclick="toggleAnnouncement('${x.id}',${!x.published})">${x.published?'لغو انتشار':'انتشار'}</button> <button class="gold" onclick="deleteAnnouncement('${x.id}')">حذف</button>`
+  ]));
+ }catch(e){$('announcementlist').textContent='بارگذاری اعلان‌ها ناموفق بود: '+e.message}
 }
+async function createAnnouncement(){
+ const title=$('atitle').value.trim(),body=$('abody').value.trim();
+ if(title.length<3||body.length<3){msg('عنوان و متن اعلان باید حداقل ۳ نویسه داشته باشند.');return}
+ try{
+  await api('/admin/announcements','POST',{title,body,published:$('apublished').value==='1'});
+  $('atitle').value='';$('abody').value='';msg('اعلان ثبت شد.');await loadAnnouncements();
+ }catch(e){msg(e.message)}
+}
+async function toggleAnnouncement(id,published){
+ try{
+  let rows=await api('/admin/announcements'),item=rows.find(x=>x.id===id);if(!item)return;
+  await api('/admin/announcements/'+id,'PUT',{title:item.title,body:item.body,published:!!published});
+  msg(published?'اعلان منتشر شد.':'اعلان به حالت پیش‌نویس برگشت.');
+  await loadAnnouncements();
+ }catch(e){msg('تغییر وضعیت اعلان انجام نشد: '+e.message)}
+}
+async function deleteAnnouncement(id){
+ if(!confirm('این اعلان برای همیشه حذف شود؟'))return;
+ try{await api('/admin/announcements/'+id,'DELETE');msg('اعلان حذف شد.');await loadAnnouncements()}
+ catch(e){msg(e.message)}
+}
+function renderOrders(){
+ const term=($('ordersearch')?.value||'').trim().toLocaleLowerCase('fa');
+ const status=$('orderstatus')?.value||'all', sort=$('ordersort')?.value||'newest';
+ let rows=orders.filter(x=>(status==='all'||String(x.status)===status)&&(!term||[x.user_name,x.user_phone,x.id,x.item_id,x.item_type].some(v=>String(v||'').toLocaleLowerCase('fa').includes(term))));
+ rows.sort((a,b)=>sort==='amount'?(Number(b.amount)||0)-(Number(a.amount)||0):sort==='oldest'?String(a.created_at||'').localeCompare(String(b.created_at||'')):String(b.created_at||'').localeCompare(String(a.created_at||'')));
+ const pending=orders.filter(x=>x.status==='pending'), paid=orders.filter(x=>x.status==='paid');
+ const revenue=paid.reduce((n,x)=>n+(Number(x.amount)||0),0);
+ $('orderstats').innerHTML=[['کل سفارش‌ها',orders.length],['در انتظار بررسی',pending.length],['پرداخت‌شده',paid.length],['مجموع پرداخت ثبت‌شده',revenue.toLocaleString('fa-IR')+' تومان']].map(([k,v])=>`<div class="card"><div class="muted">${k}</div><div class="metric">${v}</div></div>`).join('');
+ $('orderlist').innerHTML=table(['مشتری','شماره تماس','نوع محصول','شناسه محصول','مبلغ (تومان)','وضعیت','تاریخ','عملیات'],rows.map(x=>[x.user_name||'—',x.user_phone||'—',x.item_type||'—',x.item_id||'—',(Number(x.amount)||0).toLocaleString('fa-IR'),x.status==='pending'?'در انتظار':x.status==='paid'?'پرداخت‌شده':x.status||'—',x.created_at||'—',x.status==='pending'?`<button class="gold" onclick="confirmOrder('${x.id}')">تأیید دستی (تست)</button>`:'—']));
+}
+function exportOrdersCsv(){downloadCsv('sabzyar-orders.csv',[['شناسه سفارش','نام مشتری','شماره تماس','نوع محصول','شناسه محصول','مبلغ','وضعیت','تاریخ'],...orders.map(x=>[x.id,x.user_name,x.user_phone,x.item_type,x.item_id,x.amount,x.status,x.created_at])]);}
+async function confirmOrder(id){
+ if(!confirm('تأیید دستی این سفارش فقط برای تست انجام می‌شود. آیا مطمئن هستید؟ درگاه پرداخت واقعی هنوز متصل نیست.'))return;
+ try{const r=await api('/admin/orders/'+id+'/confirm','POST');msg(r.warning||'سفارش تأیید شد');await refresh();}
+ catch(e){msg(e.message)}
+}
+function renderUsers(){
+ const term=($('usersearch')?.value||'').trim().toLocaleLowerCase('fa');
+ const status=$('userstatus')?.value||'all', sort=$('usersort')?.value||'name';
+ let filtered=users.filter(x=>(!term||[x.name,x.phone].some(v=>String(v||'').toLocaleLowerCase('fa').includes(term)))&&(status==='all'||(status==='active'?!!x.active:!x.active)));
+ filtered.sort((a,b)=>sort==='attempts'?(Number(b.attempts)||0)-(Number(a.attempts)||0):sort==='score'?(Number(b.average_score)||0)-(Number(a.average_score)||0):String(a.name||'').localeCompare(String(b.name||''),'fa'));
+ const active=users.filter(x=>x.active).length, attempts=users.reduce((n,x)=>n+(Number(x.attempts)||0),0);
+ $('userstats').innerHTML=[['کل کاربران',users.length],['کاربران فعال',active],['کاربران غیرفعال',users.length-active],['مجموع شرکت در آزمون',attempts]].map(([k,v])=>`<div class="card"><div class="muted">${k}</div><div class="metric">${v}</div></div>`).join('');
+ $('userlist').innerHTML=table(['نام','شماره','تعداد آزمون','میانگین','وضعیت','عملیات'],filtered.map(x=>[x.name||'—',x.phone||'—',x.attempts??0,x.average_score??'—',x.active?'فعال':'غیرفعال',`<button class="light" onclick="toggleUser('${x.id}',${!x.active})">${x.active?'غیرفعال‌کردن':'فعال‌کردن'}</button>`]));
+}
+function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
+function downloadCsv(filename,rows){const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url)}
+function exportUsersCsv(){downloadCsv('sabzyar-users.csv',[['نام','شماره تماس','تعداد آزمون','میانگین نمره','وضعیت'],...users.map(x=>[x.name,x.phone,x.attempts,x.average_score,x.active?'فعال':'غیرفعال'])])}
+function renderPerformance(){
+ const term=($('reportsearch')?.value||'').trim().toLocaleLowerCase('fa'), sort=$('reportsort')?.value||'attempts';
+ let rows=(window.performanceRows||[]).filter(x=>String(x.title||'').toLocaleLowerCase('fa').includes(term));
+ rows.sort((a,b)=>sort==='average'?(Number(b.average_score)||0)-(Number(a.average_score)||0):sort==='completed'?(Number(b.completed)||0)-(Number(a.completed)||0):sort==='title'?String(a.title||'').localeCompare(String(b.title||''),'fa'):(Number(b.attempts)||0)-(Number(a.attempts)||0));
+ const total=rows.reduce((n,x)=>n+(Number(x.attempts)||0),0), completed=rows.reduce((n,x)=>n+(Number(x.completed)||0),0);
+ const scored=rows.filter(x=>x.average_score!==null&&x.average_score!==undefined&&x.average_score!=='');
+ const avg=scored.length?(scored.reduce((n,x)=>n+(Number(x.average_score)||0),0)/scored.length).toFixed(1):'—';
+ $('reportstats').innerHTML=[['تعداد آزمون‌های فهرست',rows.length],['مجموع شرکت‌ها',total],['مجموع تکمیل‌شده',completed],['میانگین نمره آزمون‌ها',avg]].map(([k,v])=>`<div class="card"><div class="muted">${k}</div><div class="metric">${v}</div></div>`).join('');
+ $('performance').innerHTML=table(['آزمون','شرکت‌کننده','تکمیل‌شده','میانگین نمره'],rows.map(x=>[x.title,x.attempts??0,x.completed??0,x.average_score??'—']));
+}
+function exportPerformanceCsv(){const rows=window.performanceRows||[];downloadCsv('sabzyar-performance.csv',[['آزمون','شرکت‌کننده','تکمیل‌شده','میانگین نمره'],...rows.map(x=>[x.title,x.attempts,x.completed,x.average_score])])}
+
 async function toggleUser(id,active){
  const action=active?'فعال':'غیرفعال'; if(!confirm('حساب این کاربر '+action+' شود؟'))return;
  try{await api('/admin/users/'+id+'/status?active='+active,'PUT');msg('وضعیت حساب به‌روزرسانی شد');await refresh()}catch(e){msg(e.message)}
 }
-function table(h,rows){return '<div style="overflow:auto"><table><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table></div>'}
+function table(h,rows){return '<div style="overflow:auto"><table><tr>'+h.map(x=>'<th>'+escapeHtml(x)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+(typeof x==='string'&&x.trim().startsWith('<button')?x:escapeHtml(x))+'</td>').join('')+'</tr>').join('')+'</table></div>'}
 
 async function createTemplate(){try{await api('/admin/comprehensive-templates','POST',{title:$('ctitle').value,field:$('cfield').value,question_count:+$('ccount').value,duration:+$('cduration').value,published:true});$('ctitle').value='';msg('قالب آزمون جامع ثبت شد');await refresh()}catch(e){msg(e.message)}}
 async function toggleTemplate(id,published){try{let x=(await api('/admin/comprehensive-templates')).find(v=>v.id===id);if(!x)return;await api('/admin/comprehensive-templates/'+id,'PUT',{title:x.title,field:x.field,question_count:x.question_count,duration:x.duration,published});await refresh()}catch(e){msg(e.message)}}
@@ -59,10 +144,30 @@ async function editTemplate(id){let x=(await api('/admin/comprehensive-templates
 async function deleteTemplate(id){if(!confirm('قالب آزمون جامع حذف شود؟'))return;try{await api('/admin/comprehensive-templates/'+id,'DELETE');await refresh();msg('قالب حذف شد')}catch(e){msg(e.message)}}
 async function createExam(){try{await api('/admin/exams','POST',{title:$('etitle').value,field:$('efield').value,price:+$('eprice').value,is_paid:$('epaid').checked,duration:+$('eduration').value});msg('آزمون ثبت شد');await refresh()}catch(e){msg(e.message)}}
 async function createNote(){try{await api('/admin/notes','POST',{title:$('ntitle').value,field:$('nfield').value,price:+$('nprice').value,description:$('ndesc').value});msg('جزوه ثبت شد');await refresh()}catch(e){msg(e.message)}}
-async function createQuestion(){try{let opts=[0,1,2,3].map(i=>$('o'+i).value).filter(Boolean);await api('/admin/exams/'+$('qexam').value+'/questions','POST',{body:$('qbody').value,options:opts,answer:+$('qanswer').value,explanation:$('qexplain').value,clause:$('qclause').value,topic:$('qtopic').value,chapter:$('qchapter').value});msg('سؤال ثبت شد')}catch(e){msg(e.message)}}
+async function createQuestion(){try{const examId=$('qexam').value;if(!examId)throw Error('ابتدا آزمون مقصد را انتخاب کنید');let opts=[0,1,2,3].map(i=>$('o'+i).value).filter(Boolean);await api('/admin/exams/'+examId+'/questions','POST',{body:$('qbody').value,options:opts,answer:+$('qanswer').value,explanation:$('qexplain').value,clause:$('qclause').value,topic:$('qtopic').value,chapter:$('qchapter').value});msg('سؤال ثبت شد');await loadQuestions(examId)}catch(e){msg(e.message)}}
 async function publish(type,id,value){try{await api('/admin/'+type+'/'+id+'/publish?published='+value,'PUT');await refresh()}catch(e){msg(e.message)}}
 async function upload(id){let inp=document.createElement('input');inp.type='file';inp.accept='application/pdf';inp.onchange=async()=>{let fd=new FormData();fd.append('file',inp.files[0]);let r=await fetch('/admin/notes/'+id+'/upload',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd});let d=await r.json();msg(r.ok?'فایل بارگذاری شد':d.detail||'خطا');};inp.click()}
-async function loadQuestions(id){try{activeQuestionExam=id;let q=await api('/admin/exams/'+id+'/questions');$('questionlist').innerHTML=table(['متن سؤال','مبحث','فصل','بند','عملیات'],q.map(x=>[x.body,x.topic,x.chapter,x.clause,`<button class="gold" onclick="editQuestion('${x.id}')">ویرایش</button> <button class="light" onclick="deleteQuestion('${x.id}')">حذف</button>`]));showTab('questions',document.querySelectorAll('.tabs button')[2])}catch(e){msg(e.message)}}
+let questionRows=[];
+async function loadQuestions(id){try{activeQuestionExam=id;$('qexam').value=id;questionRows=await api('/admin/exams/'+id+'/questions');populateQuestionFilters();renderQuestionList();showTab('questions',document.querySelectorAll('.tabs button')[2]);}catch(e){msg(e.message)}}
+function populateQuestionFilters(){
+ const topics=[...new Set(questionRows.map(x=>x.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa'));
+ const chapters=[...new Set(questionRows.map(x=>x.chapter).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa'));
+ $('qtopicfilter').innerHTML='<option value="">همه مباحث</option>'+topics.map(x=>`<option>${escapeHtml(x)}</option>`).join('');
+ $('qchapterfilter').innerHTML='<option value="">همه فصل‌ها</option>'+chapters.map(x=>`<option>${escapeHtml(x)}</option>`).join('');
+}
+function escapeHtml(v){return String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function renderQuestionList(){
+ const term=($('qsearch')?.value||'').trim().toLocaleLowerCase('fa');
+ const topic=$('qtopicfilter')?.value||'',chapter=$('qchapterfilter')?.value||'';
+ const filtered=questionRows.filter(x=>(!term||[x.body,x.clause,x.topic,x.chapter].some(v=>String(v||'').toLocaleLowerCase('fa').includes(term)))&&(!topic||x.topic===topic)&&(!chapter||x.chapter===chapter));
+ $('questionstats').innerHTML=[['کل سؤال‌ها',questionRows.length],['نتایج فیلتر',filtered.length],['دارای پاسخ تشریحی',questionRows.filter(x=>x.explanation).length],['دارای بند آیین‌نامه',questionRows.filter(x=>x.clause).length]].map(([k,v])=>`<div class="card"><div class="muted">${k}</div><div class="metric">${v}</div></div>`).join('');
+ $('questionlist').innerHTML=table(['متن سؤال','مبحث','فصل','بند','عملیات'],filtered.map(x=>[escapeHtml(x.body),escapeHtml(x.topic||'—'),escapeHtml(x.chapter||'—'),escapeHtml(x.clause||'—'),`<button class="gold" onclick="editQuestion('${x.id}')">ویرایش</button> <button class="light" onclick="deleteQuestion('${x.id}')">حذف</button>`]));
+}
+function clearQuestionFilters(){$('qsearch').value='';$('qtopicfilter').value='';$('qchapterfilter').value='';renderQuestionList()}
+function downloadQuestionCsvTemplate(){
+ const csv='body,option1,option2,option3,option4,answer,explanation,clause,topic,chapter\\n"نمونه سؤال","گزینه ۱","گزینه ۲","گزینه ۳","گزینه ۴",0,"توضیح پاسخ","بند آیین‌نامه","مبحث","فصل"';
+ const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='sabzyar_questions_template.csv';a.click();URL.revokeObjectURL(url);
+}
 
 async function editExam(id){let x=exams.find(v=>v.id===id);if(!x)return;
 let title=prompt('عنوان آزمون',x.title);if(title===null)return;

@@ -1,0 +1,21 @@
+name: sabzyar_preview
+description: Sabzyar offline Android preview app
+publish_to: none
+version: 0.1.0+25
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

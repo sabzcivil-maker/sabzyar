@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>پنل مدیریت سبزیار</title><style>
+:root{--navy:#14243a;--gold:#c7a45b;--bg:#f3f5f8}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial;color:#17263b}
+header{background:var(--navy);color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}
+main{max-width:1150px;margin:24px auto;padding:0 16px}.card{background:white;border:1px solid #e3e7ed;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 3px 14px #14243a0b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.metric{font-size:26px;color:var(--navy);font-weight:bold}.muted{color:#6b7788;font-size:13px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #ccd3dd;border-radius:8px;margin:6px 0 12px;font:inherit}textarea{min-height:80px}
+button{background:var(--navy);color:white;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;margin:4px}button.gold{background:var(--gold);color:#17263b}button.light{background:#e9edf2;color:var(--navy)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:180px}.hidden{display:none}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #e8ebef;text-align:right;font-size:13px}
+h2{font-size:18px;margin-top:0}.status{color:#a05a15}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button{background:#e1e6ec;color:var(--navy)}.tabs button.active{background:var(--gold)}
+</style></head><body><header><div><b>سبزیار</b><div class="muted" style="color:#dce3ec">پنل مدیریت و محتوای آموزشی</div></div><button class="light" onclick="logout()">خروج</button></header>
+<main>
+<section id="login" class="card"><h2>ورود مدیر</h2><div class="row"><div><label>نام کاربری</label><input id="user" value="admin"></div><div><label>رمز عبور</label><input id="pass" type="password"></div></div><button onclick="login()">ورود به پنل</button><p class="muted">اطلاعات مدیر باید از متغیرهای محیطی سرور تنظیم شود.</p></section>
+<section id="app" class="hidden">
+<div class="grid" id="metrics"></div>
+<div class="tabs"><button class="active" onclick="showTab('exams',this)">آزمون‌ها</button><button onclick="showTab('notes',this)">جزوه‌ها</button><button onclick="showTab('questions',this)">بانک سؤال</button><button onclick="showTab('users',this)">کاربران</button><button onclick="showTab('orders',this)">سفارش‌ها</button><button onclick="showTab('reports',this)">گزارش عملکرد</button><button onclick="showTab('templates',this)">آزمون‌های جامع</button></div>
+<section id="tab-exams" class="card"><h2>ایجاد آزمون</h2><div class="row"><input id="etitle" placeholder="عنوان آزمون"><select id="efield"><option>عمران</option><option>معماری</option></select><input id="eprice" type="number" placeholder="قیمت به تومان" value="0"><input id="eduration" type="number" placeholder="مدت (دقیقه)" value="60"></div><label><input id="epaid" type="checkbox" style="width:auto"> آزمون پولی</label><button onclick="createExam()">ثبت آزمون</button><div id="examlist"></div></section>
+<section id="tab-notes" class="card hidden"><h2>ثبت جزوه</h2><div class="row"><input id="ntitle" placeholder="عنوان جزوه"><select id="nfield"><option>عمران</option><option>معماری</option></select><input id="nprice" type="number" value="0" placeholder="قیمت"></div><textarea id="ndesc" placeholder="توضیحات جزوه"></textarea><button onclick="createNote()">ثبت جزوه</button><div id="notelist"></div></section>
+<section id="tab-questions" class="card hidden"><h2>افزودن سؤال به آزمون</h2><select id="qexam"></select><textarea id="qbody" placeholder="متن سؤال"></textarea><div class="row"><input id="o0" placeholder="گزینه ۱"><input id="o1" placeholder="گزینه ۲"></div><div class="row"><input id="o2" placeholder="گزینه ۳"><input id="o3" placeholder="گزینه ۴"></div><div class="row"><select id="qanswer"><option value="0">پاسخ صحیح: گزینه ۱</option><option value="1">گزینه ۲</option><option value="2">گزینه ۳</option><option value="3">گزینه ۴</option></select><input id="qtopic" placeholder="مبحث"><input id="qchapter" placeholder="فصل"></div><textarea id="qexplain" placeholder="پاسخ تشریحی"></textarea><input id="qclause" placeholder="بند دقیق آیین‌نامه"><button onclick="createQuestion()">ثبت سؤال</button>
+<div class="card"><b>ورود گروهی سؤال‌ها از CSV</b><p class="muted">ستون‌ها: body, option1, option2, option3, option4, answer, explanation, clause, topic, chapter — شماره پاسخ از صفر است (۰ تا ۳).</p><button class="gold" onclick="importCsv()">انتخاب فایل و ورود گروهی</button></div>
+<div id="questionlist"></div></section>
+<section id="tab-users" class="card hidden"><h2>کاربران و عملکرد</h2><input id="usersearch" placeholder="جست‌وجو بر اساس نام یا شماره تماس" oninput="renderUsers()"><div id="userlist"></div></section>
+<section id="tab-templates" class="card hidden"><h2>تعریف آزمون جامع آماده</h2><p class="muted">قالب‌های این بخش برای داوطلبان نمایش داده می‌شوند و سؤال‌ها هنگام شروع به‌صورت تصادفی از بانک منتشرشده انتخاب می‌شوند.</p><div class="row"><input id="ctitle" placeholder="عنوان آزمون جامع"><select id="cfield"><option>همه</option><option>عمران</option><option>معماری</option></select><input id="ccount" type="number" value="50" min="5" max="200" placeholder="تعداد سؤال"><input id="cduration" type="number" value="90" min="10" max="240" placeholder="مدت دقیقه"></div><button class="gold" onclick="createTemplate()">ثبت قالب آزمون جامع</button><div id="templatelist"></div></section>
+<section id="tab-reports" class="card hidden"><h2>گزارش عملکرد آزمون‌ها</h2><p class="muted">آمار بر اساس سوابق ثبت‌شده در سرور محاسبه می‌شود.</p><div id="performance"></div></section>
+<section id="tab-orders" class="card hidden"><h2>سفارش‌ها</h2><div id="orderlist"></div></section>
+<p id="msg" class="muted"></p></section></main>
+<script>
+let token='', exams=[], users=[], activeQuestionExam='';
+const $=id=>document.getElementById(id);
+async function api(path,method='GET',body=null){let r=await fetch(path,{method,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:body?JSON.stringify(body):undefined});let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||'خطا');return d}
+function msg(t){$('msg').textContent=t}
+async function login(){try{let r=await fetch('/auth/admin-login?password='+encodeURIComponent($('pass').value),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:$('user').value})});let d=await r.json();if(!r.ok)throw Error(d.detail||'ورود ناموفق');token=d.access_token;$('login').classList.add('hidden');$('app').classList.remove('hidden');await refresh();}catch(e){alert(e.message)}}
+function logout(){token='';$('app').classList.add('hidden');$('login').classList.remove('hidden')}
+function showTab(t,b){document.querySelectorAll('[id^=tab-]').forEach(x=>x.classList.add('hidden'));$('tab-'+t).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
+async function refresh(){let [a,e,n,u,o,p,ts]=await Promise.all([api('/admin/analytics'),api('/admin/exams'),api('/admin/notes'),api('/admin/users'),api('/admin/orders'),api('/admin/performance'),api('/admin/comprehensive-templates')]);exams=e;users=u;$('metrics').innerHTML=Object.entries({'کاربران':a.users,'آزمون‌ها':a.exams,'جزوه‌ها':a.notes,'شرکت در آزمون':a.attempts,'سفارش‌های باز':a.orders_pending,'فروش تأییدشده':a.revenue_confirmed+' تومان'}).map(([k,v])=>`<div class="card"><div class="muted">${k}</div><div class="metric">${v}</div></div>`).join('');
+$('examlist').innerHTML=table(['عنوان','رشته','قیمت','مدت','عملیات'],e.map(x=>[x.title,x.field,x.price,x.duration,`<button class="light" onclick="publish('exams','${x.id}',${!x.published})">${x.published?'عدم انتشار':'انتشار'}</button> <button onclick="loadQuestions('${x.id}')">سؤال‌ها</button> <button class="gold" onclick="editExam('${x.id}')">ویرایش</button> <button class="light" onclick="deleteExam('${x.id}')">حذف</button>`]));
+$('notelist').innerHTML=table(['عنوان','رشته','قیمت','عملیات'],n.map(x=>[x.title,x.field,x.price,`<button class="gold" onclick="upload('${x.id}')">بارگذاری PDF</button> <button class="light" onclick="publish('notes','${x.id}',${!x.published})">${x.published?'عدم انتشار':'انتشار'}</button> <button onclick="editNote('${x.id}')">ویرایش</button> <button class="light" onclick="deleteNote('${x.id}')">حذف</button>`]));
+$('qexam').innerHTML=e.map(x=>`<option value="${x.id}">${x.title}</option>`).join('');
+renderUsers();
+$('performance').innerHTML=table(['آزمون','شرکت‌کننده','تکمیل‌شده','میانگین نمره'],p.map(x=>[x.title,x.attempts,x.completed??0,x.average_score??'—']));
+$('orderlist').innerHTML=table(['نوع','شناسه محصول','مبلغ','وضعیت'],o.map(x=>[x.item_type,x.item_id,x.amount,x.status]));
+$('templatelist').innerHTML=table(['عنوان','رشته','تعداد سؤال','مدت','وضعیت','عملیات'],ts.map(x=>[x.title,x.field,x.question_count,x.duration,x.published?'منتشر':'پیش‌نویس',`<button class="light" onclick="toggleTemplate('${x.id}',${!x.published})">${x.published?'عدم انتشار':'انتشار'}</button> <button class="gold" onclick="editTemplate('${x.id}')">ویرایش</button> <button class="light" onclick="deleteTemplate('${x.id}')">حذف</button>`]));
+}
+function renderUsers(){
+ const term=($('usersearch')?.value||'').trim().toLowerCase();
+ const filtered=users.filter(x=>(x.name||'').toLowerCase().includes(term)||(x.phone||'').toLowerCase().includes(term));
+ $('userlist').innerHTML=table(['نام','شماره','تعداد آزمون','میانگین','وضعیت','عملیات'],filtered.map(x=>[x.name||'—',x.phone||'—',x.attempts,x.average_score??'—',x.active?'فعال':'غیرفعال',`<button class="light" onclick="toggleUser('${x.id}',${!x.active})">${x.active?'غیرفعال‌کردن':'فعال‌کردن'}</button>`]));
+}
+async function toggleUser(id,active){
+ const action=active?'فعال':'غیرفعال'; if(!confirm('حساب این کاربر '+action+' شود؟'))return;
+ try{await api('/admin/users/'+id+'/status?active='+active,'PUT');msg('وضعیت حساب به‌روزرسانی شد');await refresh()}catch(e){msg(e.message)}
+}
+function table(h,rows){return '<div style="overflow:auto"><table><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table></div>'}
+
+async function createTemplate(){try{await api('/admin/comprehensive-templates','POST',{title:$('ctitle').value,field:$('cfield').value,question_count:+$('ccount').value,duration:+$('cduration').value,published:true});$('ctitle').value='';msg('قالب آزمون جامع ثبت شد');await refresh()}catch(e){msg(e.message)}}
+async function toggleTemplate(id,published){try{let x=(await api('/admin/comprehensive-templates')).find(v=>v.id===id);if(!x)return;await api('/admin/comprehensive-templates/'+id,'PUT',{title:x.title,field:x.field,question_count:x.question_count,duration:x.duration,published});await refresh()}catch(e){msg(e.message)}}
+async function editTemplate(id){let x=(await api('/admin/comprehensive-templates')).find(v=>v.id===id);if(!x)return;let title=prompt('عنوان',x.title);if(title===null)return;let field=prompt('رشته: همه، عمران یا معماری',x.field);if(field===null)return;let count=prompt('تعداد سؤال (۵ تا ۲۰۰)',x.question_count);if(count===null)return;let duration=prompt('مدت دقیقه (۱۰ تا ۲۴۰)',x.duration);if(duration===null)return;try{await api('/admin/comprehensive-templates/'+id,'PUT',{title,field,question_count:+count,duration:+duration,published:!!x.published});msg('قالب ویرایش شد');await refresh()}catch(e){msg(e.message)}}
+async function deleteTemplate(id){if(!confirm('قالب آزمون جامع حذف شود؟'))return;try{await api('/admin/comprehensive-templates/'+id,'DELETE');await refresh();msg('قالب حذف شد')}catch(e){msg(e.message)}}
+async function createExam(){try{await api('/admin/exams','POST',{title:$('etitle').value,field:$('efield').value,price:+$('eprice').value,is_paid:$('epaid').checked,duration:+$('eduration').value});msg('آزمون ثبت شد');await refresh()}catch(e){msg(e.message)}}
+async function createNote(){try{await api('/admin/notes','POST',{title:$('ntitle').value,field:$('nfield').value,price:+$('nprice').value,description:$('ndesc').value});msg('جزوه ثبت شد');await refresh()}catch(e){msg(e.message)}}
+async function createQuestion(){try{let opts=[0,1,2,3].map(i=>$('o'+i).value).filter(Boolean);await api('/admin/exams/'+$('qexam').value+'/questions','POST',{body:$('qbody').value,options:opts,answer:+$('qanswer').value,explanation:$('qexplain').value,clause:$('qclause').value,topic:$('qtopic').value,chapter:$('qchapter').value});msg('سؤال ثبت شد')}catch(e){msg(e.message)}}
+async function publish(type,id,value){try{await api('/admin/'+type+'/'+id+'/publish?published='+value,'PUT');await refresh()}catch(e){msg(e.message)}}
+async function upload(id){let inp=document.createElement('input');inp.type='file';inp.accept='application/pdf';inp.onchange=async()=>{let fd=new FormData();fd.append('file',inp.files[0]);let r=await fetch('/admin/notes/'+id+'/upload',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd});let d=await r.json();msg(r.ok?'فایل بارگذاری شد':d.detail||'خطا');};inp.click()}
+async function loadQuestions(id){try{activeQuestionExam=id;let q=await api('/admin/exams/'+id+'/questions');$('questionlist').innerHTML=table(['متن سؤال','مبحث','فصل','بند','عملیات'],q.map(x=>[x.body,x.topic,x.chapter,x.clause,`<button class="gold" onclick="editQuestion('${x.id}')">ویرایش</button> <button class="light" onclick="deleteQuestion('${x.id}')">حذف</button>`]));showTab('questions',document.querySelectorAll('.tabs button')[2])}catch(e){msg(e.message)}}
+
+async function editExam(id){let x=exams.find(v=>v.id===id);if(!x)return;
+let title=prompt('عنوان آزمون',x.title);if(title===null)return;
+let field=prompt('رشته (عمران یا معماری)',x.field);if(field===null)return;
+let price=prompt('قیمت به تومان',x.price);if(price===null)return;
+let duration=prompt('مدت به دقیقه',x.duration);if(duration===null)return;
+let paid=confirm('آزمون پولی است؟ تأیید=بله، لغو=خیر');
+try{await api('/admin/exams/'+id,'PUT',{title,field,price:+price,duration:+duration,is_paid:paid});msg('آزمون ویرایش شد');await refresh()}catch(e){msg(e.message)}}
+async function deleteExam(id){if(!confirm('آزمون حذف شود؟ اگر سابقه شرکت داشته باشد حذف مسدود است.'))return;try{await api('/admin/exams/'+id,'DELETE');msg('آزمون حذف شد');await refresh()}catch(e){msg(e.message)}}
+async function editNote(id){let n=(await api('/admin/notes')).find(v=>v.id===id);if(!n)return;
+let title=prompt('عنوان جزوه',n.title);if(title===null)return;
+let field=prompt('رشته',n.field);if(field===null)return;
+let price=prompt('قیمت به تومان',n.price);if(price===null)return;
+let description=prompt('توضیحات',n.description||'');if(description===null)return;
+try{await api('/admin/notes/'+id,'PUT',{title,field,price:+price,description});msg('جزوه ویرایش شد');await refresh()}catch(e){msg(e.message)}}
+async function deleteNote(id){if(!confirm('جزوه حذف شود؟ اگر خریداری شده باشد حذف مسدود است.'))return;try{await api('/admin/notes/'+id,'DELETE');msg('جزوه حذف شد');await refresh()}catch(e){msg(e.message)}}
+async function editQuestion(id){let all=await api('/admin/exams/'+activeQuestionExam+'/questions');let q=all.find(v=>v.id===id);if(!q)return;
+let body=prompt('متن سؤال',q.body);if(body===null)return;
+let opts=prompt('گزینه‌ها را با | جدا کنید',q.options.join('|'));if(opts===null)return;
+let options=opts.split('|').map(v=>v.trim()).filter(Boolean);
+let answer=prompt('شماره گزینه صحیح از صفر شروع می‌شود',q.answer);if(answer===null)return;
+let explanation=prompt('پاسخ تشریحی',q.explanation||'');if(explanation===null)return;
+let clause=prompt('بند آیین‌نامه',q.clause||'');if(clause===null)return;
+let topic=prompt('مبحث',q.topic||'');if(topic===null)return;
+let chapter=prompt('فصل',q.chapter||'');if(chapter===null)return;
+try{await api('/admin/questions/'+id,'PUT',{body,options,answer:+answer,explanation,clause,topic,chapter});msg('سؤال ویرایش شد');await loadQuestions(activeQuestionExam)}catch(e){msg(e.message)}}
+async function deleteQuestion(id){if(!confirm('سؤال حذف شود؟ حذف در آزمون دارای سابقه شرکت مسدود است.'))return;try{await api('/admin/questions/'+id,'DELETE');msg('سؤال حذف شد');await loadQuestions(activeQuestionExam)}catch(e){msg(e.message)}}
+function importCsv(){if(!activeQuestionExam){msg('ابتدا از فهرست آزمون‌ها دکمه سؤال‌ها را بزنید تا آزمون مقصد مشخص شود.');return}
+let inp=document.createElement('input');inp.type='file';inp.accept='.csv,text/csv';inp.onchange=async()=>{if(!inp.files[0])return;let fd=new FormData();fd.append('file',inp.files[0]);try{let r=await fetch('/admin/exams/'+activeQuestionExam+'/questions/import-csv',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd});let d=await r.json();if(!r.ok)throw Error(d.detail||'ورود ناموفق');msg(d.imported+' سؤال وارد شد');await loadQuestions(activeQuestionExam)}catch(e){msg(e.message)}};inp.click()}
+</script></body></html>
